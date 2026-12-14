@@ -5,8 +5,8 @@
     "url": "https://github.com/hussamgamal"
   },
   "metadata": {
-    "description": "Practical, battle-tested Agent Skills for Claude Code: multi-agent delivery, pixel-exact UI work and more.",
-    "version": "1.0.0"
+    "description": "Practical, battle-tested Agent Skills for Claude Code: multi-agent delivery, pixel-exact UI, Filament admin redesign, safe server access and ClickUp automation.",
+    "version": "1.1.0"
   },
   "plugins": [
     {
@@ -16,7 +16,9 @@
       "category": "workflow",
       "source": "./",
       "strict": false,
-      "skills": ["./skills/orchestrate"]
+      "skills": [
+        "./skills/orchestrate"
+      ]
     },
     {
       "name": "ui-design",
@@ -25,7 +27,42 @@
       "category": "design",
       "source": "./",
       "strict": false,
-      "skills": ["./skills/ui-design"]
+      "skills": [
+        "./skills/ui-design"
+      ]
+    },
+    {
+      "name": "filament-redesign",
+      "description": "Redesign a Laravel Filament admin panel in the project's brand: light/dark RTL theme, task-grouped sidebar with in-menu search, purposeful dashboard.",
+      "version": "1.0.0",
+      "category": "design",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/filament-redesign"
+      ]
+    },
+    {
+      "name": "server-access",
+      "description": "Read-only SSH diagnostics (logs, DB selects, status) from a per-project server config, with Git-only deployments that need fresh approval each time.",
+      "version": "1.0.0",
+      "category": "devops",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/server-access"
+      ]
+    },
+    {
+      "name": "clickupapi",
+      "description": "ClickUp API v2 from a personal token: workspaces, lists and tasks, plus rich-text comments that render properly.",
+      "version": "1.0.0",
+      "category": "productivity",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/clickupapi"
+      ]
     }
   ]
 }

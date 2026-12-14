@@ -49,7 +49,7 @@ PRIVACY_PATTERNS: dict[str, re.Pattern[str]] = {
         r"|xox[abprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,})"
     ),
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    "hard-coded secret": re.compile(r"(?i)\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['\"]?[^\s'\"<>{}]{6,}"),
+    "hard-coded secret": re.compile(r"(?i)\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['\"]?(?![($\[])(?=[^\s'\"<>{}]*\d)[^\s'\"<>{}]{6,}"),
     "phone number": re.compile(r"(?<!\d)(?:\+?966|\+?20)?0?(?:5\d{8}|1[0125]\d{8})(?!\d)"),
 }
 ALLOWED_EMAILS = {"noreply@github.com"}

@@ -3,7 +3,7 @@
 [![validate](https://github.com/hussamgamal/hossam-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/hussamgamal/hossam-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A curated library of [Agent Skills](https://docs.claude.com/en/docs/claude-code/skills) for **Claude Code**, built from real production work: shipping large features with parallel agents, and getting UI right the first time.
+A curated library of [Agent Skills](https://docs.claude.com/en/docs/claude-code/skills) for **Claude Code**, built from real production work: shipping large features with parallel agents, getting UI right the first time, redesigning admin panels, and working safely with servers and project tools.
 
 Each skill is a folder with a `SKILL.md` that Claude loads when the task calls for it. Skills are written to be token-light: only the short description is always loaded, the body loads on use, and long references load only when needed.
 
@@ -13,6 +13,9 @@ Each skill is a folder with a `SKILL.md` that Claude loads when the task calls f
 |---|---|---|---|
 | [orchestrate](skills/orchestrate) | Workflow | Runs a large feature as a multi-agent build. The main session plans, briefs, reviews and merges. Lane agents work in parallel git worktrees with owned paths. A refill loop keeps N agents busy without conflicts. QA runs in batches, a final full verification runs at the end, and the deploy is rehearsed on a copy of real data. Includes disk and branch housekeeping. | You type `/orchestrate <plan or task>` |
 | [ui-design](skills/ui-design) | Design | **Match mode:** reproduces a prototype, screenshot, Figma file or URL exactly, with token extraction from the source, the same icon set and the same sections, plus an item-by-item parity check. **New-design mode:** builds on a popular open-source design system, avoids the generic "AI look" and uses the best available UI skills. | Automatically, before any UI work |
+| [filament-redesign](skills/filament-redesign) | Design | Re-skins a Laravel Filament (v4) admin panel in the project's own brand without breaking upgrades: palette generator with WCAG contrast checks, light/dark RTL theme, sidebar grouped by admin tasks with in-menu search (Arabic-aware), dashboard layout with a welcome banner, and a navigation test so no page goes missing. | Automatically, when you ask to redesign or organise a Filament panel |
+| [server-access](skills/server-access) | DevOps | Safe SSH access to a project's server from a git-ignored `.server-config.json`: logs, read-only DB queries and status checks. Any change, migration or deploy needs fresh approval each time, and deploys go through Git push/pull only. | You type `/server-access` or ask to inspect the server |
+| [clickupapi](skills/clickupapi) | Productivity | Talks to the ClickUp API v2 with your personal token (env var or file, never printed): browse workspaces and lists, create and update tasks, and post rich-text comments that actually render. Writes need your approval. | You type `/clickupapi` or ask about ClickUp tasks |
 
 ## Install
 
@@ -51,6 +54,19 @@ Claude writes an execution plan (waves, lanes, owned paths, shared files, test c
 ```text
 Match this prototype exactly: designs/home.html
 Design a settings page for this app from scratch
+```
+
+**server-access** needs a `.server-config.json` in the project root (keep it out of git):
+```json
+{ "username": "deploy", "ip": "<server-ip>", "project_path": "/var/www/app" }
+```
+Key-based SSH must already work for that user.
+
+**clickupapi** reads the token from `CLICKUP_API_TOKEN` or `~/.clickup-token`. Scripts need PowerShell (`pwsh` on macOS/Linux).
+
+**filament-redesign** generates the palette from your brand colours:
+```bash
+python skills/filament-redesign/scripts/palette.py --brand "#0F5257" --accent "#E07A3F"
 ```
 
 Tip: to make it a hard rule in every project, add this line to `~/.claude/CLAUDE.md`:
