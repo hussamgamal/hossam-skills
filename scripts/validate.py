@@ -7,6 +7,8 @@ Checks:
 - `description` is at most 1024 characters
 - every skill is listed in .claude-plugin/marketplace.json and in README.md, and vice versa
 - every relative path in marketplace.json exists
+- no private data in any published file: emails, IPs, local paths, keys/tokens,
+  secrets, phone numbers, and any word listed in the local, git-ignored .private-terms
 
 Exit code 1 on any error. Standard library only.
 """
@@ -36,6 +38,55 @@ def frontmatter(text: str) -> dict[str, str]:
         key, value = line.split(":", 1)
         fields[key.strip()] = value.strip().strip('"').strip("'")
     return fields
+
+
+PRIVACY_PATTERNS: dict[str, re.Pattern[str]] = {
+    "email address": re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),
+    "IP address": re.compile(r"\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(?:\d{1,3}\.){3}\d{1,3}\b"),
+    "absolute local path": re.compile(r"(?<![\w`<])[A-Za-z]:[\\/][\w.-]|/(?:home|Users)/[\w.-]+/"),
+    "API key or token": re.compile(
+        r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}"
+        r"|xox[abprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,})"
+    ),
+    "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    "hard-coded secret": re.compile(r"(?i)\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['\"]?[^\s'\"<>{}]{6,}"),
+    "phone number": re.compile(r"(?<!\d)(?:\+?966|\+?20)?0?(?:5\d{8}|1[0125]\d{8})(?!\d)"),
+}
+ALLOWED_EMAILS = {"noreply@github.com"}
+SCAN_SKIP = {".git", "scripts"}
+TEXT_SUFFIXES = {".md", ".json", ".yml", ".yaml", ".txt", ".sh", ".ps1", ".py", ".js", ".ts", ".html", ".css", ""}
+
+
+def private_terms() -> list[str]:
+    """Personal words (client, project, company, server names) kept only on the owner's machine."""
+    path = ROOT / ".private-terms"
+    if not path.is_file():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [t.strip() for t in lines if t.strip() and not t.startswith("#")]
+
+
+def privacy_errors() -> list[str]:
+    errors: list[str] = []
+    terms = [t.lower() for t in private_terms()]
+    for path in sorted(ROOT.rglob("*")):
+        rel = path.relative_to(ROOT)
+        if not path.is_file() or rel.parts[0] in SCAN_SKIP or rel.name == ".private-terms":
+            continue
+        if path.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for number, line in enumerate(text.splitlines(), 1):
+            for label, pattern in PRIVACY_PATTERNS.items():
+                for match in pattern.finditer(line):
+                    if label == "email address" and match.group(0).lower() in ALLOWED_EMAILS:
+                        continue
+                    errors.append(f"privacy: {rel}:{number}: possible {label}: {match.group(0)[:40]}")
+            lowered = line.lower()
+            for term in terms:
+                if term in lowered:
+                    errors.append(f"privacy: {rel}:{number}: private term from .private-terms")
+    return errors
 
 
 def main() -> int:
@@ -77,6 +128,8 @@ def main() -> int:
     for name in sorted(names):
         if f"skills/{name}" not in readme:
             errors.append(f"README: skill '{name}' is missing from the catalog")
+
+    errors.extend(privacy_errors())
 
     for error in errors:
         print(f"ERROR {error}")

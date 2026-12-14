@@ -1,0 +1,6 @@
+#!/bin/sh
+# This repo's commits carry no co-author trailers.
+if grep -qi '^Co-Authored-By:' "$1"; then
+  echo "commit-msg: remove the Co-Authored-By line; this repo does not use it."
+  exit 1
+fi

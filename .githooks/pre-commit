@@ -1,0 +1,3 @@
+#!/bin/sh
+# Block commits that break skill rules or contain private data.
+python scripts/validate.py || { echo "pre-commit: fix the errors above before committing."; exit 1; }
