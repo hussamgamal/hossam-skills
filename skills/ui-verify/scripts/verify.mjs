@@ -184,6 +184,10 @@ function collect({ map, ignore, wantTokens }) {
     if (r.width < 1 || r.height < 1) return false;
     const s = getComputedStyle(el);
     if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) return false;
+    // The browser's own answer covers closed <details>, content-visibility and hidden ancestors.
+    if (el.checkVisibility && !el.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true })) return false;
+    const closed = el.closest('details:not([open])');
+    if (closed && !el.closest('summary')) return false;
     return !el.closest('[aria-hidden="true"],[inert],dialog:not([open])');
   };
   const selector = (el) => {
@@ -539,8 +543,9 @@ function lcs(a, b) {
 }
 
 function compareStructure(ref, act) {
-  const a = ref.headings.map((h) => loose(h.t)).filter(Boolean);
-  const b = act.headings.map((h) => loose(h.t)).filter(Boolean);
+  const keys = (list) => list.filter((h) => !isDynamic(h.t)).map((h) => loose(h.t)).filter(Boolean);
+  const a = keys(ref.headings);
+  const b = keys(act.headings);
   const inOrder = lcs(a, b);
   const label = (list, key) => list.find((h) => loose(h.t) === key)?.t ?? key;
   return {
