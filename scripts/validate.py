@@ -53,7 +53,8 @@ PRIVACY_PATTERNS: dict[str, re.Pattern[str]] = {
     "phone number": re.compile(r"(?<!\d)(?:\+?966|\+?20)?0?(?:5\d{8}|1[0125]\d{8})(?!\d)"),
 }
 ALLOWED_EMAILS = {"noreply@github.com"}
-SCAN_SKIP = {".git", "scripts"}
+SCAN_SKIP = {".git", "scripts", "node_modules"}
+SKIP_FILES = {".private-terms", "pnpm-lock.yaml", "package-lock.json", "yarn.lock"}
 TEXT_SUFFIXES = {".md", ".json", ".yml", ".yaml", ".txt", ".sh", ".ps1", ".py", ".js", ".ts", ".html", ".css", ""}
 
 
@@ -71,7 +72,7 @@ def privacy_errors() -> list[str]:
     terms = [t.lower() for t in private_terms()]
     for path in sorted(ROOT.rglob("*")):
         rel = path.relative_to(ROOT)
-        if not path.is_file() or rel.parts[0] in SCAN_SKIP or rel.name == ".private-terms":
+        if not path.is_file() or rel.parts[0] in SCAN_SKIP or "node_modules" in rel.parts or rel.name in SKIP_FILES:
             continue
         if path.suffix.lower() not in TEXT_SUFFIXES:
             continue

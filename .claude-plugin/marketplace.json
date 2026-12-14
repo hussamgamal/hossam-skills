@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Practical, battle-tested Agent Skills for Claude Code: multi-agent delivery, pixel-exact UI, Filament admin redesign, safe server access and ClickUp automation.",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "plugins": [
     {
@@ -29,6 +29,17 @@
       "strict": false,
       "skills": [
         "./skills/ui-design"
+      ]
+    },
+    {
+      "name": "ui-verify",
+      "description": "Verify UI by measurement: one script compares the implementation with a prototype, Figma export, tokens or baseline and reports exact style, text, section, icon, color, layout and accessibility differences.",
+      "version": "1.0.0",
+      "category": "testing",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/ui-verify"
       ]
     },
     {

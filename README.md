@@ -13,6 +13,7 @@ Each skill is a folder with a `SKILL.md` that Claude loads when the task calls f
 |---|---|---|---|
 | [orchestrate](skills/orchestrate) | Workflow | Runs a large feature as a multi-agent build. The main session plans, briefs, reviews and merges. Lane agents work in parallel git worktrees with owned paths. A refill loop keeps N agents busy without conflicts. QA runs in batches, a final full verification runs at the end, and the deploy is rehearsed on a copy of real data. Includes disk and branch housekeeping. | You type `/orchestrate <plan or task>` |
 | [ui-design](skills/ui-design) | Design | **Match mode:** reproduces a prototype, screenshot, Figma file or URL exactly, with token extraction from the source, the same icon set and the same sections, plus an item-by-item parity check. **New-design mode:** builds on a popular open-source design system, avoids the generic "AI look" and uses the best available UI skills. | Automatically, before any UI work |
+| [ui-verify](skills/ui-verify) | Testing | Replaces eyeballing screenshots with measurement. One headless Playwright run compares the page with its reference (prototype, Figma export, design tokens or an approved baseline) on every viewport, theme and locale, and reports exact differences: computed styles grouped by root cause, missing or extra text and sections, swapped icons (SVG geometry), off-palette colors, off-token values, sideways scroll, clipped text and WCAG issues (axe). Text is matched automatically; `data-ui` links the rest. An optional human-style pass follows, only with your approval. | Automatically, after building or changing a page |
 | [filament-redesign](skills/filament-redesign) | Design | Re-skins a Laravel Filament (v4) admin panel in the project's own brand without breaking upgrades: palette generator with WCAG contrast checks, light/dark RTL theme, sidebar grouped by admin tasks with in-menu search (Arabic-aware), dashboard layout with a welcome banner, and a navigation test so no page goes missing. | Automatically, when you ask to redesign or organise a Filament panel |
 | [server-access](skills/server-access) | DevOps | Safe SSH access to a project's server from a git-ignored `.server-config.json`: logs, read-only DB queries and status checks. Any change, migration or deploy needs fresh approval each time, and deploys go through Git push/pull only. | You type `/server-access` or ask to inspect the server |
 | [clickupapi](skills/clickupapi) | Productivity | Talks to the ClickUp API v2 with your personal token (env var or file, never printed): browse workspaces and lists, create and update tasks, and post rich-text comments that actually render. Writes need your approval. | You type `/clickupapi` or ask about ClickUp tasks |
@@ -63,6 +64,14 @@ Design a settings page for this app from scratch
 Key-based SSH must already work for that user.
 
 **clickupapi** reads the token from `CLICKUP_API_TOKEN` or `~/.clickup-token`. Scripts need PowerShell (`pwsh` on macOS/Linux).
+
+**ui-verify** needs a one-time setup (shared pnpm store and browser cache; projects install nothing):
+```bash
+pnpm install --dir ~/.claude/skills/ui-verify
+pnpm --dir ~/.claude/skills/ui-verify exec playwright install chromium
+node ~/.claude/skills/ui-verify/scripts/verify.mjs --config ui-verify.config.json
+```
+Config format: [skills/ui-verify/config.md](skills/ui-verify/config.md).
 
 **filament-redesign** generates the palette from your brand colours:
 ```bash

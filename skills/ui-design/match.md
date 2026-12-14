@@ -34,6 +34,7 @@ Write the inventory down (a short checklist in the task notes or the reply) befo
 - If the app needs something the reference doesn't show (a new state, a missing page), ask, or design it strictly from the reference's tokens and components and say so.
 
 ## 4. Verify against the reference
+- Run the `ui-verify` skill against the reference (prototype URL/file, or Figma export + tokens). Its exit code decides "matches", not a screenshot glance. Fix until it passes, then report.
 - Go through the inventory item by item: colors, fonts, icons, sections, spacing, copy, states.
 - A side-by-side screenshot comparison at the same viewport is the best check. It needs the browser: ask the user once per task before using it, unless they already allowed browser use.
 - Report any remaining difference explicitly with the reason. Never ship a silent deviation.

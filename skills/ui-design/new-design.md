@@ -36,4 +36,5 @@ Check the available-skills list in the session and load the relevant ones before
 - `figma:figma-design-to-code` / `figma:figma-generate-design`: when Figma is involved.
 
 ## 4. Review before handing over
+Run the `ui-verify` skill with the design tokens (no reference) for off-token values, layout and accessibility; after the user approves the look, save a baseline with it.
 Run a critique pass (impeccable or web-design-guidelines) and fix: contrast, hierarchy, spacing rhythm, RTL correctness, responsive (390px mobile), dark mode if supported, focus states.
