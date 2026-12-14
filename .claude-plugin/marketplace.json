@@ -1,0 +1,31 @@
+{
+  "name": "hossam-skills",
+  "owner": {
+    "name": "Hossam Gamal",
+    "url": "https://github.com/hussamgamal"
+  },
+  "metadata": {
+    "description": "Practical, battle-tested Agent Skills for Claude Code: multi-agent delivery, pixel-exact UI work and more.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "orchestrate",
+      "description": "Run a large feature as a multi-agent build: integrator, parallel lanes in worktrees, batched QA, refill loop, real-data rehearsal and housekeeping.",
+      "version": "1.0.0",
+      "category": "workflow",
+      "source": "./",
+      "strict": false,
+      "skills": ["./skills/orchestrate"]
+    },
+    {
+      "name": "ui-design",
+      "description": "Pixel-exact matching of a reference design, or original design on a proven design system without the generic AI look.",
+      "version": "1.0.0",
+      "category": "design",
+      "source": "./",
+      "strict": false,
+      "skills": ["./skills/ui-design"]
+    }
+  ]
+}
