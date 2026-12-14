@@ -75,7 +75,7 @@ Stop refilling when the queue is empty, and when disk space is under the limit (
 | Who | Runs | Never runs |
 |---|---|---|
 | Lane agent | Syntax check on changed files | Tests, static analysis, typecheck, build, installs |
-| QA agent (per batch of finished lanes) | In the QA worktree, scoped to the batch's lanes: their tests by filter/path, static analysis on changed paths, lint on changed FE files, `ui-verify` on changed pages (UI lanes), duplicate translation-key check | Full suite, full typecheck, build |
+| QA agent (per batch of finished lanes) | In the QA worktree, scoped to the batch's lanes: their tests by filter/path, static analysis on changed paths, lint on changed FE files, `ui-verify` on changed pages (UI lanes), `flow-test` on changed flows and the translation scan, duplicate translation-key check | Full suite, full typecheck, build |
 | Final QA (after all merges) | Full tests, full static analysis, typecheck, lint, build, acceptance checklist (incl. mobile width and dark mode if UI) | — |
 
 QA writes pass/fail per lane into the lane notes. A failure goes back to **the same lane agent** via SendMessage (it keeps its context), not a new agent. After 2 failed fix rounds on the same issue, the integrator decides or asks the user.

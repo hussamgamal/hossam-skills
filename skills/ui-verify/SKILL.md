@@ -30,9 +30,10 @@ One headless script measures everything; you read a short report, not screenshot
    - **Blocking:** color, font, spacing (±1px), text, section, icon or palette differences, missing `data-ui`, off-token values, serious or critical a11y issues, sideways scroll, elements off screen, clipped text.
    - **Info only:** pixel %, sizes, tap targets.
 6. **After the user approves the look:** run `--save-baseline` once. From then on, `--baseline` catches regressions.
-7. **Human-style pass:** ask the user first. Only after a yes, read `human-pass.md` and follow it.
+7. **Behaviour** (journeys, admin, translations) is the `flow-test` skill's job, and so is the optional human-style pass.
 
 ## Rules
+- **Progress:** before each run, post one line saying what runs and the expected time. After it, post the result and the real time. If a fix loop repeats twice on the same item, stop and explain.
 - The exit code decides "matches", never a screenshot glance.
 - Never loosen tolerances or add `ignore`/`mask` just to pass. Ignore only prototype scaffolding or truly dynamic regions, and name them in your reply.
 - **Defaults:** viewports 390 and 1440, light and dark themes, every locale the app has.

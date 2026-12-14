@@ -53,9 +53,10 @@ PRIVACY_PATTERNS: dict[str, re.Pattern[str]] = {
     "phone number": re.compile(r"(?<!\d)(?:\+?966|\+?20)?0?(?:5\d{8}|1[0125]\d{8})(?!\d)"),
 }
 ALLOWED_EMAILS = {"noreply@github.com"}
+ALLOWED_EMAIL_DOMAINS = (".example.com", ".example.test", "@example.com", "@example.test", "@example.org")
 SCAN_SKIP = {".git", "scripts", "node_modules"}
 SKIP_FILES = {".private-terms", "pnpm-lock.yaml", "package-lock.json", "yarn.lock"}
-TEXT_SUFFIXES = {".md", ".json", ".yml", ".yaml", ".txt", ".sh", ".ps1", ".py", ".js", ".ts", ".html", ".css", ""}
+TEXT_SUFFIXES = {".md", ".json", ".yml", ".yaml", ".txt", ".sh", ".ps1", ".py", ".js", ".mjs", ".ts", ".php", ".html", ".css", ""}
 
 
 def private_terms() -> list[str]:
@@ -69,7 +70,11 @@ def private_terms() -> list[str]:
 
 def privacy_errors() -> list[str]:
     errors: list[str] = []
-    terms = [t.lower() for t in private_terms()]
+    # Latin/number terms match as whole words (so "dell" does not hit "modelLabel"); others as substrings.
+    terms = [
+        re.compile(rf"(?<![\w]){re.escape(t)}(?![\w])", re.I) if re.fullmatch(r"[\w.@-]+", t, re.A) else re.compile(re.escape(t), re.I)
+        for t in private_terms()
+    ]
     for path in sorted(ROOT.rglob("*")):
         rel = path.relative_to(ROOT)
         if not path.is_file() or rel.parts[0] in SCAN_SKIP or "node_modules" in rel.parts or rel.name in SKIP_FILES:
@@ -80,12 +85,11 @@ def privacy_errors() -> list[str]:
         for number, line in enumerate(text.splitlines(), 1):
             for label, pattern in PRIVACY_PATTERNS.items():
                 for match in pattern.finditer(line):
-                    if label == "email address" and match.group(0).lower() in ALLOWED_EMAILS:
+                    if label == "email address" and (match.group(0).lower() in ALLOWED_EMAILS or match.group(0).lower().endswith(ALLOWED_EMAIL_DOMAINS)):
                         continue
                     errors.append(f"privacy: {rel}:{number}: possible {label}: {match.group(0)[:40]}")
-            lowered = line.lower()
             for term in terms:
-                if term in lowered:
+                if term.search(line):
                     errors.append(f"privacy: {rel}:{number}: private term from .private-terms")
     return errors
 

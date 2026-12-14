@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Practical, battle-tested Agent Skills for Claude Code: multi-agent delivery, pixel-exact UI, Filament admin redesign, safe server access and ClickUp automation.",
-    "version": "1.2.0"
+    "version": "1.3.0"
   },
   "plugins": [
     {
@@ -40,6 +40,17 @@
       "strict": false,
       "skills": [
         "./skills/ui-verify"
+      ]
+    },
+    {
+      "name": "flow-test",
+      "description": "Test user flows in layers (PHP feature, Filament/Livewire, Playwright E2E for key journeys) with a translation scan for Laravel/Filament, a fixed test environment and step-by-step progress with timings.",
+      "version": "1.0.0",
+      "category": "testing",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/flow-test"
       ]
     },
     {
