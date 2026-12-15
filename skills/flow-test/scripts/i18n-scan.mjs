@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // i18n-scan: static translation check for Laravel (+ Filament, + nwidart modules). No dependencies.
-// Finds keys used in code that are missing in a locale, keys defined twice (one silently wins),
+// Finds keys used in code that are missing in a locale, keys defined twice (one silently wins,
+// also twice inside the same file),
 // locale files out of sync, and hard-coded UI strings in Filament code.
 //
 // Usage: node i18n-scan.mjs [--root .] [--config flow-test.i18n.json] [--out .flow-test] [--max-items 20]
@@ -12,7 +13,9 @@
 //   "sourceLocale": "en",             // JSON keys may be missing here (the key is the English text)
 //   "sourceDirs": ["app", "Modules", "resources/views", "routes"],
 //   "langDirs": ["lang", "resources/lang", "Modules/*/lang", "Modules/*/resources/lang"],
-//   "derived": [ { "pattern": "static string \\$title = '([^']+)'", "keys": ["{ucfirst}", "{plural}"] } ],
+//   "derived": [ { "pattern": "static string \\$title = '([^']+)'",
+//                  "keys": ["{ucfirst}", { "key": "{plural}", "unlessMethods": ["getPluralLabel", "getNavigationLabel"] }] } ],
+//                  // a key is skipped when the same file overrides every method in unlessMethods
 //   "allowHardcoded": ["ID", "URL"]
 // }
 
@@ -69,6 +72,41 @@ const groupFiles = new Set(); // "ns::file" | "file"
 const localesFound = new Set();
 let phpOk = true;
 
+// Top-level [key, value] pairs in file order, duplicates kept (JSON.parse keeps only the last one).
+function jsonEntries(text) {
+  const out = [];
+  let i = text.indexOf('{') + 1;
+  const skipWs = () => {
+    while (i < text.length && /[\s,]/.test(text[i])) i++;
+  };
+  const readString = () => {
+    const start = i++;
+    while (text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
+    return text.slice(start, ++i);
+  };
+  for (skipWs(); i < text.length && text[i] === '"'; skipWs()) {
+    const key = JSON.parse(readString());
+    while (text[i] !== ':') i++;
+    i++;
+    while (/\s/.test(text[i])) i++;
+    const start = i;
+    let depth = 0;
+    for (; i < text.length; i++) {
+      const c = text[i];
+      if (c === '"') {
+        readString();
+        i--;
+      } else if (c === '{' || c === '[') depth++;
+      else if (c === '}' || c === ']') {
+        if (depth === 0) break;
+        depth--;
+      } else if (c === ',' && depth === 0) break;
+    }
+    out.push([key, JSON.parse(text.slice(start, i).trim())]);
+  }
+  return out;
+}
+
 function flatten(obj, prefix, out) {
   for (const [k, v] of Object.entries(obj ?? {})) {
     const key = prefix ? `${prefix}.${k}` : k;
@@ -86,15 +124,17 @@ for (const dir of langDirs) {
     if (entry.isFile() && entry.name.endsWith('.json')) {
       const locale = entry.name.slice(0, -5);
       localesFound.add(locale);
-      let data = {};
+      let entries = [];
       try {
-        data = JSON.parse(fs.readFileSync(p, 'utf8'));
+        const text = fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '');
+        JSON.parse(text);
+        entries = jsonEntries(text);
       } catch (e) {
         console.error(`Invalid JSON: ${rel(p)}: ${e.message}`);
         process.exit(2);
       }
       const map = json.get(locale) ?? json.set(locale, new Map()).get(locale);
-      for (const [k, v] of Object.entries(data)) (map.get(k) ?? map.set(k, []).get(k)).push({ value: v, file: rel(p) });
+      for (const [k, v] of entries) (map.get(k) ?? map.set(k, []).get(k)).push({ value: v, file: rel(p) });
     } else if (entry.isDirectory() && /^[a-z]{2}([_-][A-Za-z]{2})?$/.test(entry.name)) {
       const locale = entry.name;
       if (locale === 'vendor') continue;
@@ -131,14 +171,20 @@ const UI_METHODS = 'label|placeholder|helperText|hint|heading|subheading|descrip
 const HARD = new RegExp(`->(${UI_METHODS})\\(\\s*(['"])([^'"]*\\p{L}[^'"]*)\\2\\s*[,)]`, 'gu');
 const HARD_PROP = /protected\s+static\s+\??string\s+\$(navigationLabel|navigationGroup|modelLabel|pluralModelLabel|title|label)\s*=\s*(['"])([^'"]*\p{L}[^'"]*)\2/gu;
 const allow = new Set(cfg.allowHardcoded ?? []);
-const derived = (cfg.derived ?? []).map((d) => ({ re: new RegExp(d.pattern, 'g'), keys: d.keys }));
+const derived = (cfg.derived ?? []).map((d) => ({
+  re: new RegExp(d.pattern, 'g'),
+  keys: d.keys.map((k) => (typeof k === 'string' ? { key: k, unlessMethods: [] } : { unlessMethods: [], ...k })),
+}));
+const derivedHits = []; // { tpl, value, where }
 
 const ucfirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const plural = (s) => {
+const naivePlural = (s) => {
   if (/[^aeiou]y$/i.test(s)) return s.slice(0, -1) + 'ies';
   if (/(s|x|z|ch|sh)$/i.test(s)) return s + 'es';
   return s + 's';
 };
+let laravelPlurals = {};
+const plural = (s) => laravelPlurals[s] ?? naivePlural(s);
 const transform = (tpl, v) =>
   tpl
     .replaceAll('{raw}', v)
@@ -150,16 +196,17 @@ for (const file of files) {
   const src = fs.readFileSync(file, 'utf8');
   const lineOf = (i) => src.slice(0, i).split('\n').length;
   for (const m of src.matchAll(CALL)) {
-    if (m[2] !== undefined) {
+    // A double-quoted PHP string with $var or {$...} inside is built at runtime: count it as dynamic.
+    if (m[2] !== undefined && !(m[1] === '"' && /\$[A-Za-z_{]|\{\$/.test(m[2]))) {
       const key = m[2].replace(/\\(['"])/g, '$1');
       if (key && !used.has(key)) used.set(key, `${rel(file)}:${lineOf(m.index)}`);
     } else dynamicCalls++;
   }
   for (const d of derived)
     for (const m of src.matchAll(d.re))
-      for (const tpl of d.keys) {
-        const key = transform(tpl, m[1]);
-        if (!used.has(key)) used.set(key, `${rel(file)}:${lineOf(m.index)} (derived)`);
+      for (const k of d.keys) {
+        const overridden = k.unlessMethods.length && k.unlessMethods.every((fn) => new RegExp(`function\\s+${fn}\\s*\\(`).test(src));
+        if (!overridden) derivedHits.push({ tpl: k.key, value: m[1], where: `${rel(file)}:${lineOf(m.index)} (derived)` });
       }
   if (/Filament|filament/.test(src)) {
     for (const re of [HARD, HARD_PROP])
@@ -170,6 +217,26 @@ for (const file of files) {
         hardcoded.push({ text, where: `${rel(file)}:${lineOf(m.index)}`, method: m[1] });
       }
   }
+}
+
+// Laravel's own Str::plural when the project's vendor is installed, so "hero" becomes "heroes" as in the app.
+const autoload = path.join(root, 'vendor', 'autoload.php');
+const pluralInputs = [...new Set(derivedHits.flatMap((h) => [h.value, ucfirst(h.value)]))];
+if (pluralInputs.length && fs.existsSync(autoload)) {
+  try {
+    const out = execFileSync(
+      'php',
+      ['-r', '$a = require $argv[1]; $o = []; foreach (json_decode(stream_get_contents(STDIN)) as $s) { $o[$s] = Illuminate\\Support\\Str::plural($s); } echo json_encode($o);', autoload],
+      { input: JSON.stringify(pluralInputs), encoding: 'utf8' },
+    );
+    laravelPlurals = JSON.parse(out);
+  } catch {
+    // keep the naive English plural
+  }
+}
+for (const h of derivedHits) {
+  const key = transform(h.tpl, h.value);
+  if (!used.has(key)) used.set(key, h.where);
 }
 
 // ---------- checks ----------

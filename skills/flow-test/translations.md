@@ -28,11 +28,16 @@ A key's own language counts as its source: an Arabic key needs `en`, an English 
 
 ```json
 { "derived": [
-  { "pattern": "static string \\$title = '([^']+)'", "keys": ["{ucfirst}", "{plural}"] },
+  { "pattern": "static string \\$title = '([^']+)'", "keys": [
+    "{ucfirst}",
+    { "key": "{plural}", "unlessMethods": ["getPluralLabel", "getNavigationLabel"] }
+  ] },
   { "pattern": "static string \\$groupName = '([^']+)'", "keys": ["{ucfirst}"] }
 ] }
 ```
-Transforms: `{raw}`, `{ucfirst}`, `{plural}` (ucfirst + English plural), `{plural_raw}`.
+Transforms: `{raw}`, `{ucfirst}`, `{plural}` (ucfirst + plural), `{plural_raw}`. Plurals come from the project's own `Str::plural` when `vendor/` is installed. A key with `unlessMethods` is skipped in a file that overrides every listed method (the resource sets that label itself).
+
+Duplicates include a key defined twice inside the same file: `json_decode` keeps the last one silently. A `__("...$var...")` call counts as dynamic, not as a key.
 
 **Fixing:**
 - Add the missing keys.
