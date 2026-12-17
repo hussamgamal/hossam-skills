@@ -15,7 +15,7 @@ The user's own instructions (CLAUDE.md, memory) still apply and win on conflict.
 
 | Role | Count | Model | Does | Never does |
 |---|---|---|---|---|
-| Integrator (main session) | 1 | session model | Plans, Wave 0, owns shared files, writes briefs, merges one lane at a time, reviews diffs, housekeeping, reports to the user | Implements lane tasks itself (except Wave 0 and merge fixes) |
+| Integrator (main session) | 1 | session model | Plans, defines the frozen domain, writes briefs, owns and edits shared files (applies shared-file requests), reviews diffs, merges one lane at a time, housekeeping, reports to the user. It only orchestrates and watches | Implements any task, Wave 0 included (only merge fixes and shared-file edits are its own); runs tests, static analysis, lint or builds; merges a lane whose QA has not passed |
 | Lane agent | 3 running at all times (default) | `sonnet`, effort `medium` | Implements its lane inside its owned paths only; writes tests | Runs heavy checks, installs dependencies, edits shared files |
 | QA agent | 1 at a time | `sonnet`, effort `medium` | Scoped checks on finished lanes in batches (whole wave by default, or earlier when merges are blocking the queue) | Full suite, full build |
 | Final QA agent | 1 | `sonnet`, effort `medium` | Full verification after all merges | — |
@@ -23,7 +23,7 @@ The user's own instructions (CLAUDE.md, memory) still apply and win on conflict.
 Keep 3 lane agents running until the work is done. The user can change the count in `$ARGUMENTS` (e.g. `agents=5`).
 
 **Refill loop (run every time an agent finishes, before doing anything else):**
-1. Keep a task queue in the execution plan: each lane with status (queued / running / done / QA / merged), owned paths and dependencies.
+1. Keep a status board in one fixed file (the execution plan): each lane with status (queued / running / done / QA / merged), branch, owned paths, dependencies and a short note. Update it after every spawn, every QA run and every merge.
 2. Pick the next queued lane whose owned paths don't overlap any running lane and whose dependencies are merged. Start it right away (in the same message as any review work).
 3. Current wave has nothing startable? Take a lane from the next wave that satisfies rule 2 (its dependencies are already merged). Waves are a dependency order, not a hard barrier.
 4. Still nothing? Start the QA agent on the lanes already finished, so their merges unblock the queue sooner.
@@ -34,8 +34,10 @@ Stop refilling when the queue is empty, and when disk space is under the limit (
 
 1. **Stack profile.** Detect and write down the exact commands for: package manager (the one the lockfile uses; for JS prefer pnpm and never mix managers), test runner (scoped and full), static analysis, lint, typecheck, build, syntax check. Note any protected DB or env (never run tests or migrations against a dev DB that holds real data; tests use an in-memory or throwaway DB).
 2. **Execution plan file** (e.g. `specs/<feature>/execution.md`, or the existing plan's execution section):
-   - Waves: W0 foundation (integrator, serial: schema, enums, contracts, events, module scaffolds, registration stubs, translation keys, shared FE tokens/types), W1…Wn parallel lanes, Final.
+   - Waves: W0 foundation (schema, enums, contracts, events, module scaffolds, registration stubs, translation keys, shared FE tokens/types), W1…Wn parallel lanes, Final.
+   - **W0 runs as lanes too.** Split it by owned paths and real dependencies, and keep 3 agents on it like any wave. The integrator defines the frozen items in the plan (names, values, signatures), lane agents implement them, and the integrator reviews them before any lane that uses them starts.
    - Lanes: id, tasks, **owned paths**, dependencies, Definition of Done.
+   - **Dependencies are real needs, not task order:** lane B depends on lane A only if B uses A's code, tables, config or output. A serial chain (each task "after the previous one") is a planning bug unless every step truly needs the one before it; it starves the refill loop.
    - **Shared files list** (integrator only): providers, root routes, config, lang, composer/package manifests and lockfiles, bootstrap, shared enums/contracts, CLAUDE.md, plan/tasks files, FE layout/global css/i18n/api client.
    - Self-registration set up in W0 so lanes rarely touch shared files (auto-discovered admin plugins, per-module translation files, per-feature FE messages and API folders).
    - Collision-free conventions: migration timestamps `<wave date>_<LL><NNNN>` (LL = lane number), per-lane translation namespaces.
@@ -46,10 +48,11 @@ Stop refilling when the queue is empty, and when disk space is under the limit (
 ## Lane brief (every lane agent gets all of this)
 
 - Goal and task ids; Definition of Done.
-- Worktree path and branch (`<feature>/<lane>`); work only there.
+- Worktree path and branch (`lane/<lane>`, e.g. `lane/W1-A`); work only there. Not `<feature>/<lane>`: git cannot create `phase-1/W1-A` while a branch named `phase-1` exists.
 - **Owned paths** (may edit) and **forbidden paths** (shared files). Need a shared change? Write it under "Shared-file requests" in the lane notes with exact keys/lines/packages; the integrator applies it at merge.
 - Frozen contracts to use; engineering standards (below); parity checklist items for UI lanes.
 - Allowed checks: syntax check (e.g. `php -l`) on changed files only. Write unit/feature tests for its use cases but **do not run them**. Never: full tests, static analysis, typecheck, build, dependency install.
+- Exception, only when the task cannot exist without it (generating a project, e.g. `create-next-app`, or adding a package): the brief names the exact install/generate commands allowed. The lane still runs no tests, lint, typecheck or build; QA does.
 - Lane notes file `lanes/<lane>.md`: tasks done, shared-file requests, decisions/assumptions, tests written, known gaps.
 - Commit on its branch with conventional messages. No push.
 - Final reply: ≤15 lines (what was done, files, open questions). Details go in the notes file, not the reply.
@@ -78,11 +81,12 @@ Stop refilling when the queue is empty, and when disk space is under the limit (
 | QA agent (per batch of finished lanes) | In the QA worktree, scoped to the batch's lanes: their tests by filter/path, static analysis on changed paths, lint on changed FE files, `ui-verify` on changed pages (UI lanes), `flow-test` on changed flows and the translation scan, duplicate translation-key check | Full suite, full typecheck, build |
 | Final QA (after all merges) | Full tests, full static analysis, typecheck, lint, build, acceptance checklist (incl. mobile width and dark mode if UI) | — |
 
-QA writes pass/fail per lane into the lane notes. A failure goes back to **the same lane agent** via SendMessage (it keeps its context), not a new agent. After 2 failed fix rounds on the same issue, the integrator decides or asks the user.
+QA writes pass/fail per lane into the lane notes. A failure goes back to **the same lane agent** via SendMessage (it keeps its context), not a new agent. The re-check after the fix goes back to **the same QA agent** via SendMessage (it knows the QA worktree and the batch). After 2 failed fix rounds on the same issue, the integrator decides or asks the user.
 
 ## Merging (integrator)
 
-- Merge one lane at a time into the feature branch, only after its QA passed. Apply its shared-file requests in the same merge.
+- Merge one lane at a time into the feature branch, only after its QA passed, even when the work looks trivial. Apply its shared-file requests in the same merge.
+- Never run tests, static analysis, lint or builds yourself between merges, not even "just to be sure": that is QA's job, and Final QA runs everything at the end.
 - Read the diff before merging: owned-path violations, standards, scope creep. Reject rather than silently fix large problems.
 - After conflict resolution, run the syntax check on the touched files.
 - A lane starts only when the lanes it depends on are merged (see the refill loop); a whole wave does not need to finish first.
